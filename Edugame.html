@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus Tracker Pro</title>
+    <script src="https://cdn.tailwindcss.com/"></script> 
+    
+    <style>
+        /* BASE RESET and Custom Font */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #0F172A; /* Slate 900 (Dark Background) */
+            min-height: 100vh; 
+            display: flex; 
+            justify-content: center; 
+            padding: 1rem; 
+            margin: 0; 
+            color: #E2E8F0; /* Light text */
+        }
+        
+        /* App Container Styling for Dark Theme */
+        .app-container {
+            background-color: #1E293B; /* Slate 800 (Slightly Lighter) */
+            max-width: 500px; /* Ensure visibility */
+            min-height: 100vh;
+        }
+
+        /* Progress Bar Styling */
+        .progress-fill {
+            transition: width 0.8s ease-out;
+            height: 100%;
+            border-radius: 9999px;
+            background-image: linear-gradient(to right, #6366F1, #38BDF8); 
+            box-shadow: 0 4px 15px rgba(56, 189, 248, 0.7);
+            position: relative;
+        }
+        .progress-fill.negative {
+            background-image: linear-gradient(to right, #DC2626, #F97316); 
+            box-shadow: 0 4px 15px rgba(249, 115, 22, 0.7);
+        }
+
+        /* --- ANIMATION & MODAL STYLES --- */
+        @keyframes pop-in { 0% { transform: scale(0.5); opacity: 0; } 80% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+        .animate-pop-in { animation: pop-in 0.3s ease-out forwards; }
+        
+        @keyframes bounce-confetti { 0% { transform: scale(0.8) translateY(20px); opacity: 0; } 50% { transform: scale(1.05) translateY(-5px); opacity: 1; } 70% { transform: scale(0.95) translateY(2px); opacity: 1; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+        .confetti-box { animation: bounce-confetti 0.6s cubic-bezier(0.68, -0.55, 0.27, 1.55) forwards; }
+        .blockade-modal {
+            display: none; /* Default state for all modals */
+        }
+
+        /* Blockade Overlay (Applies to all Modals) */
+        .app-container.disabled-overlay {
+            pointer-events: none;
+            opacity: 0.2; 
+        }
+        
+        /* Shop Specific Styling (Newly refined) */
+        .shop-item {
+             border: 1px solid #475569; 
+             background-color: #334155; 
+             padding: 1rem; 
+             border-radius: 0.75rem;
+             transition: transform 0.1s, opacity 0.3s, box-shadow 0.3s;
+             position: relative;
+        }
+        .shop-item.purchased {
+             border-color: #34D399; /* Green */
+             background-color: #065F46; /* Dark Green */
+             opacity: 0.7;
+        }
+        .shop-item.can-afford-card {
+             border-color: #10B981; 
+             background-color: #064E3B; 
+             box-shadow: 0 0 15px rgba(16, 185, 129, 0.5); 
+        }
+        .buy-btn {
+            padding: 0.5rem 1rem;
+            font-weight: 600;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+        .buy-btn.can-afford {
+            background-color: #10B981; /* Emerald */
+            color: white;
+        }
+        .buy-btn.cannot-afford {
+             background-color: #374151; /* Gray */
+             color: #9CA3AF;
+             cursor: not-allowed;
+        }
+        .skill-item {
+            border: 1px solid #A855F7; 
+            background-color: #4C1D95; 
+        }
+        
+        /* Crate Styling (New) */
+        .crate-slot {
+            height: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            transition: transform 0.1s;
+            position: relative;
+        }
+        .crate-slot.empty {
+            background-color: #334155; /* Slate 700 */
+            border: 2px dashed #475569;
+            color: #94A3B8;
+            cursor: default;
+        }
+        .crate-slot.locked {
+            background-color: #8B5CF6; /* Violet 500 */
+            color: white;
+        }
+        .crate-slot.ready {
+            background-color: #10B981; /* Emerald 500 */
+            color: white;
+            animation: pulse-ready 1.5s infinite;
+        }
+        @keyframes pulse-ready {
+            0%, 100% { box-shadow: 0 0 15px rgba(16, 185, 129, 0.8); }
+            50% { box-shadow: 0 0 5px rgba(16, 185, 129, 0.3); }
+        }
+
+        /* Tone Selection Specifics */
+        .tone-card {
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+        .tone-card:hover {
+            transform: scale(1.02);
+        }
+        .tone-card.selected-positive { border-color: #34D399; background-color: #065F46; } /* Emerald */
+        .tone-card.selected-neutral { border-color: #94A3B8; background-color: #475569; } /* Slate */
+        .tone-card.selected-harsh { border-color: #F87171; background-color: #7F1D1D; } /* Red */
+        .admin-tone-card.selected-positive { border-color: #34D399; background-color: #065F46; } 
+        .admin-tone-card.selected-neutral { border-color: #94A3B8; background-color: #475569; } 
+        .admin-tone-card.selected-harsh { border-color: #F87171; background-color: #7F1D1D; } 
+        .sin-btn { background-color: #A855F7; }
+        .reward-btn-blue { background-color: #3B82F6; }
+        .reward-btn-pink { background-color: #EC4899; }
+        /* Admin Input Styling */
+        .admin-input-group {
+             display: flex;
+             gap: 0.5rem;
+             align-items: center;
+        }
+        .admin-input-group input {
+            flex-grow: 1;
+        }
+        
+        /* New: Section Separator */
+        .section-separator {
+            margin-top: 1.5rem;
+            margin-bottom: 1.5rem;
+            border-top: 1px solid #334155; /* Darker line for visual separation */
+        }
+        /* New: Reflection MCQ Styling */
+        .reflection-mcq-option {
+            cursor: pointer;
+            border: 1px solid #475569;
+            transition: background-color 0.1s;
+        }
+        .reflection-mcq-option:hover {
+            background-color: #334155;
+        }
+        .reflection-mcq-option.selected {
+             border-color: #3B82F6;
+             background-color: #1E40AF;
+        }
+    </style>
+    
+    <script>
+        // --- CONFIGURATION CONSTANTS ---
+        const PENALTY_THRESHOLD = -1000; 
+        const BASE_PENALTY_POINTS = 100; 
+        let DEADLY_SIN_MULTIPLIER = 3.5; 
+        const ADMIN_CODE = '1411';
+        const DAILY_GOAL_SESSIONS = 3; 
+        const MAX_CRATE_SLOTS = 4;
+        let MAX_EFFICIENCY_MULTIPLIER = 3.0;
+        const INITIAL_ST_BONUS_SESSIONS = 5;
+        let REFLECTION_SKIP_COUNT = 0; 
+        const BASE_POINTS = { micro_task: 20, words_100: 30 };
+        const MIN_REFLECTION_ANSWER_LENGTH = 15; // Minimum characters required
+        const REFLECTION_STEPS_PER_TASK = 3; 
+        
+        // --- TRACKING CONSTANT ---
+        const GOOGLE_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfFycI0u9HHdBN72vHfqIz-y_SSn7Z-inC9gwTMiOjz9_Q9hA/viewform';
+        
+        // Global variable to hold the countdown timer reference (removed for form, kept for buffs/crates)
+        let countdownTimer = null;
+        let crateTimerInterval = null; 
+        let buffTimerInterval = null;
+
+        // --- CRATE CONFIGURATION ---
+        const CRATE_TYPES = {
+            SILVER: { name: "Silver Focus Crate", time: 3 * 60 * 60 * 1000, cost: 5, icon: '📦', minST: 1, maxST: 3, minUPP: 50, maxUPP: 100, gdChance: 0.0, consumableChance: 0.2 }, 
+            GOLD: { name: "Gold Focus Crate", time: 8 * 60 * 60 * 1000, cost: 10, icon: '🏆', minST: 5, maxST: 10, minUPP: 150, maxUPP: 250, gdChance: 0.5, consumableChance: 0.5 }, 
+            ZENITH: { name: "Daily Zenith Crate", time: 0, cost: 0, icon: '✨', minST: 15, maxST: 25, minUPP: 300, maxUPP: 500, gdChance: 1.0, consumableChance: 0.8 }
+        };
+
+        const CONSUMABLES = {
+            FOCUS_CATALYST: { id: 'focusCatalyst', name: "Focus Catalyst", icon: '🧪', type: 'buff', effect: 1.20, duration: 3600000, costST: 5, desc: "UPP Gain +20% for 1 hour." },
+            UPP_VIAL: { id: 'uppVial', name: "UPP Recovery Vial", icon: '💉', type: 'upp', effect: 250, costST: 3, desc: "+250 UPP immediately." },
+            CRATE_FRAGMENT: { id: 'crateFragment', name: "Crate Key Fragment", icon: '🗝️', type: 'fragment', effect: 1, costST: 7, desc: "Collect 3 to unlock a crate instantly." },
+        };
+        
+        // --- SHOP ITEMS CONFIGURATION ---
+        const PERMANENT_SKILLS = [
+             { id: 'sinShield', name: "Sin Shield", desc: "Reduces Deadly Sin penalty multiplier from 3.5x to 2.5x.", costST: 50, costGD: 0, icon: '🛡️', effect: { DEADLY_SIN_MULTIPLIER: 2.5 } },
+             { id: 'efficiencyExpert', name: "Efficiency Expert", desc: "Increases Max Efficiency Multiplier from 3.0x to 3.5x.", costST: 50, costGD: 0, icon: '📈', effect: { MAX_EFFICIENCY_MULTIPLIER: 3.5 } },
+             { id: 'reflectionSkip', name: "Reflection Skip", desc: "Allows skipping the first required reflection task after a penalty.", costST: 75, costGD: 5, icon: '➡️', effect: { REFLECTION_SKIP_COUNT: 1 } }
+        ];
+
+        const UTILITY_ITEMS = [
+            { id: 'silverCrate', name: "Silver Focus Crate", desc: "Unlock a Silver Crate immediately (3h timer).", costST: 5, type: 'crate', crateType: 'SILVER', icon: '📦' },
+            { id: 'goldCrate', name: "Gold Focus Crate", desc: "Unlock a Gold Crate immediately (8h timer).", costST: 10, type: 'crate', crateType: 'GOLD', icon: '🏆' },
+            CONSUMABLES.FOCUS_CATALYST,
+            CONSUMABLES.UPP_VIAL,
+            CONSUMABLES.CRATE_FRAGMENT,
+        ];
+
+
+        // --- DATA STATE ---
+        let progress = {
+            currentUPP: 0, 
+            currentLevel: 1, 
+            levelTarget: 1000, 
+            starTokens: 2, // FIXED: Adjusted starting value to 2 ST
+            glimmeringDust: 0, 
+            transactionHistory: [], 
+            penaltyCount: 0, 
+            reflectionsNeeded: 0, 
+            currentReflectionStep: 1, // NEW: 1, 2, or 3 for the multi-question system
+            deadlySins: [], 
+            smallRewards: ['Enjoy a sweet treat 🍬', '15 minutes of guilt-free scrolling 📱'],
+            bigRewards: ['Buy that book/game you wanted 📚', 'Order a favorite meal 🍕'],
+            personalShopItems: [], 
+            trackerTitle: "Focus Tracker Pro",
+            futureMessages: [],
+            crateSlots: [], 
+            dailyGoalProgress: 0, 
+            lastGoalReset: Date.now(),
+            permanentSkills: {
+                sinShield: false,
+                efficiencyExpert: false,
+                reflectionSkip: false,
+            },
+            consumables: {
+                focusCatalyst: 0, uppVial: 0, crateFragments: 0, 
+            },
+            activeBuffs: {
+                focusCatalyst: { active: false, expires: 0, multiplier: 1.0 },
+            },
+            sessionLogCount: 0, 
+            trackerTone: null, 
+            hasCompletedInitialForm: false, 
+        };
+        
+        // --- TONE MESSAGING SYSTEM (Updated with Guilt Trip) ---
+        const MESSAGES = {
+            'harsh': {
+                log_title: 'Log Focused Session (UPP Gain) 📈', penalty_title: 'Hardcore Penalties (UPP Loss) 🛑', shop_title: '🛒 Star Token Shop (ST & GD)', reward_setup_title: 'Personalized Rewards Setup', log_subtitle: '📝 Log Time, Units, and Efficiency', penalty_subtitle: '🚨 Not-To-Do List Failure (Guilt Log)', sin_list_title: 'High-Stakes Deadly Sins (Max 3)',
+                log_success: (upp, goal) => `Session Logged! Gained **+${upp} UPP**. Crate slot filled! ${goal ? `(${goal})` : ''}`,
+                penalty_log: (item, upp) => `Penalty Logged: **${item}**. Lost **${Math.abs(upp)} UPP**.`,
+                penalty_sin: (mult) => `Deadly Sin Multiplier (**x${mult}**) Applied!`,
+                blockade_title: '🛑 UPP BLOCKADE: ENGAGED! 🛑',
+                blockade_prompt: (n) => `Complete **${n}** Reflection Task(s) to regain control.`,
+                level_up_title: (l) => `LEVEL **${l}** COMPLETE! 🏆`,
+                level_up_msg: (st, reward) => `<p class="text-xl font-semibold mb-2 text-gray-700">Incredible discipline! Target Acquired.</p><p class="text-2xl font-bold mt-3 text-pink-700">Reward: **${st} Star Tokens (ST)**</p><p class="text-lg font-bold text-gray-600 mt-2">Suggested Indulgence: **"${reward}"**</p>`,
+                reflection_prompt_1: '1. What specific action caused this drop and what was the underlying trigger?',
+                reflection_prompt_2: '2. Which boundary/rule did you ignore, and why did you fail to uphold it?',
+                reflection_prompt_3: '3. A concrete step to prevent this recurrence (must be actionable).',
+                reflection_guilt_trip: "You are the only one who can fix this. We can't force you to do what you need to do; you need to do that for yourself. Stop wasting your own time.", // NEW Harsh Message
+                undo_log: (upp) => `Undid the last log (**+${Math.abs(upp)} UPP**).`, catalyst_use: 'Focus Catalyst applied! UPP gain is boosted for 1 hour!',
+                purchase_success: (item, cost) => `**${item}** acquired. Transaction complete. (${cost})`,
+                purchase_fail: 'Insufficient funds. Grind harder.',
+                crate_found: (type) => `A **${type} Crate** was acquired! Starting unlock timer.`,
+                crate_unlocked: (type, st, upp, gd) => `**${type} Crate** Opened! Rewards: **+${st} ST**, **+${upp} UPP**${gd ? `, **+${gd} GD**` : ''}.`,
+            },
+            'neutral': {
+                log_title: 'Log Activity Session (UPP Gain) 📊', penalty_title: 'Metric Adjustments (UPP Loss) 📉', shop_title: '🛒 Resource Exchange Terminal (ST & GD)', reward_setup_title: 'Reward Allocation Configuration', log_subtitle: '📝 Log Units, Expected, and Actual Time', penalty_subtitle: '📉 Deviation from Parameters (Metric Log)', sin_list_title: 'High-Weight Deviation Factors (Max 3)',
+                log_success: (upp, goal) => `Session Log Logged! Net UPP **+${upp}**. Crate slot filled. ${goal ? `(Goal: ${goal})` : ''}`,
+                penalty_log: (item, upp) => `Transaction Log: **${item}**. Change: **${upp} UPP**.`,
+                penalty_sin: (mult) => `Transaction Multiplier (**x${mult}**) Applied (Designated Sin).`,
+                blockade_title: '📉 UPP Threshold Breach: System Lock',
+                blockade_prompt: (n) => `Process **${n}** Reflection Task(s) to reset the metric.`,
+                level_up_title: (l) => `Level **${l}** Status Achieved 📊`,
+                level_up_msg: (st, reward) => `<p class="text-xl font-semibold mb-2 text-gray-700">Metric Target achieved. Advancing to Level ${l}.</p><p class="text-2xl font-bold mt-3 text-pink-700">Reward: **${st} Star Tokens (ST)**</p><p class="text-lg font-bold text-gray-600 mt-2">Suggested Reward Allocation: **"${reward}"**</p>`,
+                reflection_prompt_1: '1. Identify the primary input causing the variance and its associated context.', 
+                reflection_prompt_2: '2. Which boundary parameter was exceeded, and what was the immediate consequence?', 
+                reflection_prompt_3: '3. Propose a structural change to prevent recurrence (must be measurable).',
+                reflection_guilt_trip: "System accountability required: Review the deviation metrics and acknowledge the resource drain caused by this lapse.", 
+                undo_log: (upp) => `Reversed last positive UPP transaction (**+${Math.abs(upp)} UPP**).`, catalyst_use: 'Focus Catalyst deployed. UPP acquisition factor increased for 60 minutes.',
+                purchase_success: (item, cost) => `**${item}** acquired. Resource exchange logged. (${cost})`,
+                purchase_fail: 'Transaction failed: Insufficient resources.',
+                crate_found: (type) => `**${type} Crate** secured. Unlock process initiated.`,
+                crate_unlocked: (type, st, upp, gd) => `**${type} Crate** Opened. Resources Gained: **+${st} ST**, **+${upp} UPP**${gd ? `, **+${gd} GD**` : ''}.`,
+            },
+            'positive': {
+                log_title: 'Celebrate Focused Time (UPP Gain) 🎉', penalty_title: 'Self-Correction & Learning (UPP Loss) ❤️', shop_title: '🛒 Self-Investment Hub (ST & GD)', reward_setup_title: 'Self-Care & Celebrations Setup', log_subtitle: '📝 Acknowledge Your Effort and Efficiency', penalty_subtitle: '❤️ Noted Setback (Learning Log)', sin_list_title: 'High-Impact Focus Drainers (Max 3)',
+                log_success: (upp, goal) => `Great Work! Session Logged, UPP **+${upp}**. Crate earned! ${goal ? `(Daily Goal Progress: ${goal})` : ''}`,
+                penalty_log: (item, upp) => `Noted Setback: **${item}**. Applied **-${Math.abs(upp)} UPP** for accountability.`,
+                penalty_sin: (mult) => `Self-Correction Multiplier (**x${mult}**) Applied. Be kinder next time.`,
+                blockade_title: '⚠️ Recovery Mode Activated 🛡️',
+                blockade_prompt: (n) => `Take time to process **${n}** learning task(s) to restore your focus.`,
+                level_up_title: (l) => `Mastery Achieved: Level **${l}**! 🌟`,
+                level_up_msg: (st, reward) => `<p class="text-xl font-semibold mb-2 text-gray-700">You crushed that goal! Acknowledge your incredible effort.</p><p class="text-2xl font-bold mt-3 text-pink-700">Reward: **${st} Star Tokens (ST)**</p><p class="text-lg font-bold text-gray-600 mt-2">Time to celebrate with: **"${reward}"**</p>`,
+                reflection_prompt_1: '1. What were the root feelings or needs behind this choice, and what could be a healthier coping mechanism?', 
+                reflection_prompt_2: '2. How can I practice more self-compassion around this setback, and what positive outcome can I focus on now?', 
+                reflection_prompt_3: '3. Define one small, positive preventative action (must be easy to implement).',
+                reflection_guilt_trip: "It's okay to stumble, but remember that self-care includes self-discipline. This is a learning opportunity, not a failure.", 
+                undo_log: (upp) => `Undid the last log (**+${Math.abs(upp)} UPP**). Remember, small adjustments are progress!`, catalyst_use: 'Focus Catalyst applied! Enjoy your productivity boost for the next hour!',
+                purchase_success: (item, cost) => `You invested in **${item}**! Self-improvement achieved. (${cost})`,
+                purchase_fail: 'Self-Investment requires more resources. Keep growing!',
+                crate_found: (type) => `Awesome! You earned a **${type} Crate**! Let's get it open!`,
+                crate_unlocked: (type, st, upp, gd) => `Hooray! **${type} Crate** is open! Your rewards: **+${st} ST**, **+${upp} UPP**${gd ? `, **+${gd} GD**` : ''}.`,
+            }
+        };
+
+        const getMessage = (key, ...args) => {
+            const tone = progress.trackerTone || 'neutral';
+            const messages = MESSAGES[tone] || MESSAGES['neutral'];
+            const messageFunc = messages[key] || MESSAGES['neutral'][key]; 
+            // Handles both function and string messages
+            return typeof messageFunc === 'function' ? messageFunc(...args) : messageFunc;
+        };
+        
+        // --- CORE STORAGE AND SETUP ---
+        
+        const getLevelTarget = (level) => 1000 * level; 
+        const getStarTokensReward = (level) => level * 5; 
+        const getRequiredReflectionTasks = () => Math.min(5, progress.penaltyCount); 
+        const getPersonalItemCost = (level) => 10 + (level * 3); 
+        
+        // --- LEVELING AND REWARD MECHANICS ---
+
+        const levelUp = () => {
+            const rewardST = getStarTokensReward(progress.currentLevel);
+            progress.starTokens += rewardST;
+            progress.currentLevel++;
+            progress.levelTarget = getLevelTarget(progress.currentLevel);
+            progress.currentUPP = 0; // Reset UPP for the next level
+
+            // Select a reward from bigRewards list
+            const rewardIndex = Math.floor(Math.random() * progress.bigRewards.length);
+            const reward = progress.bigRewards[rewardIndex];
+
+            // Show the Level Up Confetti Modal
+            showConfettiModal(
+                getMessage('level_up_title', progress.currentLevel - 1), 
+                getMessage('level_up_msg', rewardST, reward),
+                false 
+            );
+        };
+        
+        // --- TRANSACTION AND UI UPDATES ---
+        
+        /**
+         * Core function to handle all UPP changes and check game state.
+         * @param {number} amount - UPP change. Positive for gain, negative for loss.
+         * @param {boolean} isUndo - If this is an undo action.
+         * @param {string|null} logItem - The item logged (for transaction history).
+         * @param {boolean} isDeadlySin - If a Deadly Sin multiplier was applied.
+         */
+        const processTransaction = (amount, isUndo, logItem = null, isDeadlySin = false) => {
+             if (isUndo) {
+                 // Find the last *positive* log to reverse
+                 const lastPositiveLogIndex = progress.transactionHistory.map(t => t.amount).lastIndexOf(Math.max(...progress.transactionHistory.map(t => t.amount).filter(a => a > 0)));
+
+                 if (lastPositiveLogIndex !== -1) {
+                     const lastLog = progress.transactionHistory[lastPositiveLogIndex];
+                     const amountToReverse = lastLog.amount; 
+                     
+                     // 1. Reverse the UPP
+                     progress.currentUPP -= amountToReverse; 
+                     
+                     // 2. Remove the log from history
+                     progress.transactionHistory.splice(lastPositiveLogIndex, 1);
+                     
+                     // 3. Update the session count 
+                     progress.sessionLogCount = Math.max(0, progress.sessionLogCount - 1); 
+
+                     updateStatus(getMessage('undo_log', amountToReverse).replace(/\*\*/g, ''), 'info');
+                 } else {
+                     updateStatus("Cannot undo: No positive UPP log found.", 'error');
+                     return;
+                 }
+             } else {
+                 // Add to history
+                 progress.transactionHistory.push({
+                     id: Date.now(),
+                     type: amount > 0 ? 'log' : 'penalty',
+                     amount: amount,
+                     item: logItem,
+                     isSin: isDeadlySin,
+                     timestamp: new Date().toISOString()
+                 });
+                 
+                 if (amount > 0) {
+                     progress.sessionLogCount++;
+                     
+                     // Check for crate gain on successful log (simplified)
+                     if (progress.sessionLogCount <= INITIAL_ST_BONUS_SESSIONS) {
+                         // Guaranteed Silver Crate for first few sessions
+                         addCrate('SILVER'); 
+                     } else {
+                          // Random chance for Silver or Gold Crate
+                          const rand = Math.random();
+                          if (rand < 0.1) { // 10% chance for silver/gold
+                             const crateType = Math.random() < 0.5 ? 'SILVER' : 'GOLD';
+                             addCrate(crateType);
+                          }
+                     }
+                     
+                     // Check for level up *before* applying UPP
+                     if (progress.currentUPP + amount >= progress.levelTarget) {
+                         levelUp(); 
+                         // Apply the remainder UPP after leveling up (if currentUPP was reset to 0)
+                         progress.currentUPP = (progress.currentUPP + amount) - progress.levelTarget; 
+                     } else {
+                         progress.currentUPP += amount;
+                     }
+                 } else {
+                     // Penalty
+                     progress.currentUPP += amount;
+                     
+                     // Check for Blockade (Only triggered by negative UPP)
+                     if (progress.currentUPP <= PENALTY_THRESHOLD && progress.reflectionsNeeded === 0) {
+                         progress.penaltyCount++;
+                         progress.reflectionsNeeded = getRequiredReflectionTasks();
+                         progress.currentReflectionStep = 1; // Start at step 1 for the new task
+                         showReflectionBlockade();
+                     }
+                 }
+            }
+            
+            // Re-render the UI state
+            saveProgress();
+            updateUI(progress); // Ensure UI updates are called for every transaction
+        };
+        
+        // --- SHOP MECHANICS ---
+
+        const buyItem = (type, id, costST, costGD, isPermanent, crateType = null) => {
+            if (progress.starTokens < costST || progress.glimmeringDust < costGD) {
+                updateStatus(getMessage('purchase_fail'), 'error');
+                return;
+            }
+
+            // Deduct cost
+            progress.starTokens -= costST;
+            progress.glimmeringDust -= costGD;
+            
+            let itemName = '';
+            
+            if (isPermanent) {
+                const item = PERMANENT_SKILLS.find(s => s.id === id);
+                itemName = item.name;
+                progress.permanentSkills[id] = true;
+                applyPermanentSkills(); 
+            } else {
+                const item = UTILITY_ITEMS.find(u => u.id === id);
+                itemName = item.name;
+                
+                // Add to consumables inventory or grant crate
+                if (item.id === CONSUMABLES.CRATE_FRAGMENT.id) { 
+                    progress.consumables.crateFragments = (progress.consumables.crateFragments || 0) + 1;
+                } else if (item.id === CONSUMABLES.FOCUS_CATALYST.id) { 
+                    progress.consumables.focusCatalyst = (progress.consumables.focusCatalyst || 0) + 1;
+                } else if (item.id === CONSUMABLES.UPP_VIAL.id) { 
+                    progress.consumables.uppVial = (progress.consumables.uppVial || 0) + 1;
+                } else if (item.type === 'crate' && crateType) {
+                    addCrate(crateType);
+                }
+            }
+            
+            updateStatus(getMessage('purchase_success', itemName, `${costST} ST, ${costGD} GD`).replace(/\*\*/g, ''), 'success');
+            saveProgress();
+            updateUI(progress);
+        };
+
+        const renderPermanentSkills = () => {
+            const container = document.getElementById('shop-permanent-skills');
+            container.innerHTML = PERMANENT_SKILLS.map(skill => {
+                const isPurchased = progress.permanentSkills[skill.id];
+                const canAfford = progress.starTokens >= skill.costST && progress.glimmeringDust >= skill.costGD;
+                const buttonClass = isPurchased ? 'bg-green-700 cursor-default' : (canAfford ? 'buy-btn can-afford' : 'buy-btn cannot-afford');
+                const buttonText = isPurchased ? 'Purchased' : `Buy (${skill.costST} ST, ${skill.costGD} GD)`;
+                const purchaseAction = isPurchased || !canAfford ? '' : `onclick="buyItem('permanent', '${skill.id}', ${skill.costST}, ${skill.costGD}, true)"`;
+
+                return `
+                    <div class="shop-item ${isPurchased ? 'purchased' : (canAfford ? 'can-afford-card' : '')} ${!canAfford ? 'opacity-70' : ''}">
+                        <h4 class="font-bold text-lg text-indigo-300">${skill.icon} ${skill.name} ${isPurchased ? '✅' : ''}</h4>
+                        <p class="text-sm text-gray-400 mb-3">${skill.desc}</p>
+                        <button class="${buttonClass} w-full text-sm" ${purchaseAction} ${isPurchased || !canAfford ? 'disabled' : ''}>
+                            ${buttonText}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        };
+        
+        const renderUtilityItems = () => {
+            const container = document.getElementById('shop-utility-items');
+            container.innerHTML = UTILITY_ITEMS.map(item => {
+                const canAfford = progress.starTokens >= item.costST;
+                const buttonClass = canAfford ? 'buy-btn can-afford' : 'buy-btn cannot-afford';
+                const buttonText = `Buy (${item.costST} ST)`;
+                
+                let key = item.id;
+                if (item.id === CONSUMABLES.CRATE_FRAGMENT.id) key = 'crateFragments';
+                if (item.id === CONSUMABLES.FOCUS_CATALYST.id) key = 'focusCatalyst';
+                if (item.id === CONSUMABLES.UPP_VIAL.id) key = 'uppVial';
+                
+                const purchaseAction = !canAfford ? '' : `onclick="buyItem('utility', '${item.id}', ${item.costST}, 0, false, '${item.crateType || null}')"`;
+                
+                // Display inventory count for consumables
+                const inventory = (item.type === 'buff' || item.type === 'upp' || item.type === 'fragment') 
+                    ? `<span class="text-yellow-400 ml-2">(${progress.consumables[key] || 0} in stock)</span>` 
+                    : '';
+
+                return `
+                    <div class="shop-item p-3 ${canAfford ? 'can-afford-card' : ''} ${!canAfford ? 'opacity-70' : ''}">
+                        <h4 class="font-bold text-md text-blue-300">${item.icon} ${item.name} ${inventory}</h4>
+                        <p class="text-xs text-gray-400 mb-2">${item.desc}</p>
+                        <button class="${buttonClass} text-xs" ${purchaseAction} ${!canAfford ? 'disabled' : ''}>
+                            ${buttonText}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        const renderPersonalShopItems = () => {
+             // --- FIX: This is the container that was missing in the HTML, causing the null error ---
+            const container = document.getElementById('shop-personal-items');
+            if (container) { // Defensive check
+                 container.innerHTML = `<p class="text-gray-400 text-sm">Personal rewards can be added through the setup section and bought/sold here later.</p>`;
+            }
+        };
+
+
+        // --- CONSUMABLE & BUFF LOGIC ---
+
+        const useConsumable = (id) => {
+            let key = id;
+            if (id === CONSUMABLES.CRATE_FRAGMENT.id) { key = 'crateFragments'; }
+            if (id === CONSUMABLES.FOCUS_CATALYST.id) { key = 'focusCatalyst'; }
+            if (id === CONSUMABLES.UPP_VIAL.id) { key = 'uppVial'; }
+
+
+            if (progress.consumables[key] <= 0) {
+                updateStatus(`You do not have any ${CONSUMABLES[id.toUpperCase().replace('CRATEFRAGMENT', 'CRATE_FRAGMENT')].name}.`, 'error');
+                return;
+            }
+
+            // Check if buff is already active for Catalyst
+            if (id === CONSUMABLES.FOCUS_CATALYST.id && progress.activeBuffs.focusCatalyst.active) {
+                updateStatus(`Focus Catalyst is already active!`, 'error');
+                return;
+            }
+
+            // 1. Consume the item
+            progress.consumables[key]--;
+            let statusMessage = '';
+
+            // 2. Apply the effect
+            if (id === CONSUMABLES.FOCUS_CATALYST.id) {
+                const duration = CONSUMABLES.FOCUS_CATALYST.duration;
+                // Activate the buff
+                progress.activeBuffs.focusCatalyst.active = true;
+                progress.activeBuffs.focusCatalyst.expires = Date.now() + duration;
+                progress.activeBuffs.focusCatalyst.multiplier = CONSUMABLES.FOCUS_CATALYST.effect;
+                startBuffCountdown(); // Start timer update
+                statusMessage = getMessage('catalyst_use');
+
+            } else if (id === CONSUMABLES.UPP_VIAL.id) {
+                const amount = CONSUMABLES.UPP_VIAL.effect;
+                processTransaction(amount, false, 'UPP Vial Use');
+                statusMessage = `UPP Vial used! Gained **+${amount} UPP**.`;
+
+            } else if (id === CONSUMABLES.CRATE_FRAGMENT.id) {
+                if (progress.consumables.crateFragments >= 2) { // We took one out, so we need 2 more
+                    const lockedCrates = progress.crateSlots.filter(c => c.unlockTime > Date.now());
+                    if (lockedCrates.length > 0) {
+                        progress.consumables.crateFragments -= 2; // Total of 3 fragments used (1 in useConsumable + 2 here)
+                        lockedCrates[0].unlockTime = Date.now() - 1000; // Set to ready immediately
+                        statusMessage = `3 Crate Fragments used! **${CRATE_TYPES[lockedCrates[0].type].name}** unlocked instantly.`;
+                    } else {
+                        progress.consumables.crateFragments += 1; // Refund the one we took out
+                        updateStatus("No locked crates available to use fragments on.", 'error');
+                        return;
+                    }
+                } else {
+                     progress.consumables.crateFragments += 1; // Refund the one we took out
+                     updateStatus(`Need 3 Crate Fragments (you have ${progress.consumables.crateFragments}) to unlock a crate instantly.`, 'error');
+                     return;
+                }
+            }
+            
+            updateStatus(statusMessage.replace(/\*\*/g, ''), 'success');
+            saveProgress();
+            updateUI(progress);
+        };
+
+        const startBuffCountdown = () => {
+             if (buffTimerInterval) {
+                 clearInterval(buffTimerInterval);
+             }
+             buffTimerInterval = setInterval(checkActiveBuffs, 1000);
+             checkActiveBuffs();
+        };
+
+        const checkActiveBuffs = () => {
+            const buff = progress.activeBuffs.focusCatalyst;
+            const now = Date.now();
+            const buffStatusEl = document.getElementById('buff-status');
+
+            if (buff.active && buff.expires > now) {
+                const timeLeft = buff.expires - now;
+                const hours = Math.floor(timeLeft / 3600000);
+                const minutes = Math.floor((timeLeft % 3600000) / 60000);
+                const seconds = Math.floor((timeLeft % 60000) / 1000);
+                
+                buffStatusEl.textContent = `🧪 Focus Catalyst Active! (${hours}h ${minutes}m ${seconds}s) | UPP x${buff.multiplier.toFixed(2)}`;
+                buffStatusEl.classList.add('text-pink-400');
+                buffStatusEl.classList.remove('text-green-400');
+                
+            } else if (buff.active && buff.expires <= now) {
+                // Buff expired
+                buff.active = false;
+                buff.multiplier = 1.0;
+                buff.expires = 0;
+                buffStatusEl.textContent = 'Focus Catalyst expired.';
+                updateStatus("Focus Catalyst effect has ended.", 'info');
+                clearInterval(buffTimerInterval);
+                checkActiveBuffs(); // Re-run to update status to Inactive
+            } else {
+                // Inactive
+                buffStatusEl.textContent = 'No Active Buffs';
+                buffStatusEl.classList.add('text-green-400');
+                buffStatusEl.classList.remove('text-pink-400');
+            }
+            
+            saveProgress();
+            updateUI(progress, false); // Only update partial UI
+        };
+
+
+        // --- CRATE LOGIC ---
+        
+        const addCrate = (type) => {
+            if (progress.crateSlots.length >= MAX_CRATE_SLOTS) {
+                updateStatus("Crate Slots are full! Open one to make room.", 'error');
+                return false;
+            }
+            
+            const crateConfig = CRATE_TYPES[type];
+            progress.crateSlots.push({
+                type: type,
+                unlockTime: Date.now() + crateConfig.time,
+                foundTime: Date.now()
+            });
+
+            updateStatus(getMessage('crate_found', crateConfig.name).replace(/\*\*/g, ''), 'info');
+            startCrateCountdown();
+            saveProgress();
+            return true;
+        };
+
+        const openCrate = (index) => {
+            const crate = progress.crateSlots[index];
+            if (!crate || crate.unlockTime > Date.now()) {
+                updateStatus("This crate is not yet ready to be opened.", 'error');
+                return;
+            }
+            
+            const config = CRATE_TYPES[crate.type];
+            
+            // 1. Calculate Rewards
+            const stReward = Math.floor(Math.random() * (config.maxST - config.minST + 1)) + config.minST;
+            const uppReward = Math.floor(Math.random() * (config.maxUPP - config.minUPP + 1)) + config.minUPP;
+            let gdReward = 0;
+            if (Math.random() < config.gdChance) {
+                gdReward = 1; 
+            }
+            
+            // 2. Grant Rewards
+            progress.starTokens += stReward;
+            progress.currentUPP += uppReward;
+            progress.glimmeringDust += gdReward;
+
+            // 3. Remove Crate
+            progress.crateSlots.splice(index, 1);
+            
+            // 4. Update Status and UI
+            updateStatus(getMessage('crate_unlocked', config.name, stReward, uppReward, gdReward).replace(/\*\*/g, ''), 'success');
+            saveProgress();
+            updateUI(progress);
+        };
+
+        const renderCrateSlots = () => {
+            const container = document.getElementById('crate-slots-container');
+            let html = '';
+            
+            // Render existing crates
+            progress.crateSlots.forEach((crate, index) => {
+                const config = CRATE_TYPES[crate.type];
+                const timeLeft = crate.unlockTime - Date.now();
+                
+                if (timeLeft <= 0) {
+                    // Ready to open
+                    html += `
+                        <div class="crate-slot ready" onclick="openCrate(${index})">
+                            <span class="text-3xl">${config.icon}</span>
+                            <span class="text-xs font-bold mt-1">OPEN READY</span>
+                        </div>
+                    `;
+                } else {
+                    // Locked, showing timer
+                    const hours = Math.floor(timeLeft / 3600000);
+                    const minutes = Math.floor((timeLeft % 3600000) / 60000);
+                    const seconds = Math.floor((timeLeft % 60000) / 1000);
+                    const timerText = `${hours}h ${minutes}m ${seconds}s`;
+
+                    html += `
+                        <div class="crate-slot locked">
+                            <span class="text-3xl">${config.icon}</span>
+                            <span class="text-xs font-bold mt-1">${timerText}</span>
+                        </div>
+                    `;
+                }
+            });
+
+            // Render empty slots
+            for (let i = progress.crateSlots.length; i < MAX_CRATE_SLOTS; i++) {
+                html += `
+                    <div class="crate-slot empty">
+                        <span class="text-xl">➕</span>
+                        <span class="text-xs font-bold mt-1">Empty Slot</span>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        };
+
+        const startCrateCountdown = () => {
+            // Clear existing interval to prevent duplicates
+            if (crateTimerInterval) {
+                clearInterval(crateTimerInterval);
+            }
+            
+            // Only start the interval if there are crates
+            if (progress.crateSlots.length > 0) {
+                crateTimerInterval = setInterval(() => {
+                    renderCrateSlots(); // Update timers every second
+                }, 1000);
+            }
+        };
+
+
+        // --- LOGGING FORMS HANDLERS ---
+        
+        const handleLogSession = (event) => {
+            event.preventDefault();
+            
+            if (progress.reflectionsNeeded > 0) {
+                 updateStatus("App is in Recovery Mode. Complete reflection tasks first.", 'error');
+                 showReflectionBlockade(); 
+                 return;
+            }
+
+            // --- FIXED: Use event.target to get the form elements correctly ---
+            const unitsInput = event.target.elements['units-input'];
+            const expectedTimeInput = event.target.elements['expected-time'];
+            const actualTimeInput = event.target.elements['actual-time'];
+            const logTypeSelect = event.target.elements['log-type'];
+            
+            const units = parseFloat(unitsInput.value);
+            const expectedTime = parseFloat(expectedTimeInput.value);
+            const actualTime = parseFloat(actualTimeInput.value);
+            const logType = logTypeSelect.value;
+
+            if (isNaN(units) || isNaN(expectedTime) || isNaN(actualTime) || units <= 0 || actualTime <= 0) {
+                 updateStatus("Please enter valid positive numbers for all fields.", 'error');
+                 return;
+            }
+
+            let basePoints = 0;
+            if (logType === 'task') {
+                 basePoints = units * BASE_POINTS.micro_task;
+            } else if (logType === 'words') {
+                 basePoints = (units / 100) * BASE_POINTS.words_100;
+            }
+            
+            let efficiency = expectedTime / actualTime; 
+            efficiency = Math.min(efficiency, MAX_EFFICIENCY_MULTIPLIER);
+            
+            // Get buff multiplier from active buffs
+            const buffMultiplier = progress.activeBuffs.focusCatalyst.active ? progress.activeBuffs.focusCatalyst.multiplier : 1.0;
+            
+            const uppGain = Math.round(basePoints * efficiency * buffMultiplier);
+            
+            const statusMessage = getMessage('log_success', uppGain, `${progress.dailyGoalProgress + 1}/${DAILY_GOAL_SESSIONS}`);
+            updateStatus(statusMessage.replace(/\*\*/g, ''), 'success'); 
+            
+            processTransaction(uppGain, false, `${units} ${logType}s (Eff: ${efficiency.toFixed(2)}x)`);
+
+            // Clear inputs after successful log
+            unitsInput.value = '';
+            expectedTimeInput.value = '';
+            actualTimeInput.value = '';
+            
+            progress.dailyGoalProgress = (progress.dailyGoalProgress + 1) % DAILY_GOAL_SESSIONS;
+        };
+
+        const handleLogPenalty = (event) => {
+             event.preventDefault();
+             
+             if (progress.reflectionsNeeded > 0) {
+                 updateStatus("App is in Recovery Mode. Complete reflection tasks first.", 'error');
+                 showReflectionBlockade(); 
+                 return;
+             }
+             
+             // --- FIXED: Use event.target to get the form elements correctly ---
+             const penaltyItemInput = event.target.elements['penalty-item'];
+             const maxTimeInput = event.target.elements['penalty-max-time'];
+             const actualTimeInput = event.target.elements['penalty-actual-time'];
+             
+             const penaltyItem = penaltyItemInput.value.trim();
+             const maxTime = parseFloat(maxTimeInput.value);
+             const actualTime = parseFloat(actualTimeInput.value);
+
+             if (!penaltyItem || isNaN(maxTime) || isNaN(actualTime) || actualTime <= maxTime) {
+                 updateStatus("Please enter a Penalty Item, ensure Actual Time is > Max Allowed Time.", 'error');
+                 return;
+             }
+
+             const wastedTime = actualTime - maxTime;
+             let penaltyUPP = wastedTime * BASE_PENALTY_POINTS; 
+             
+             let isDeadlySin = false;
+             if (progress.deadlySins.some(sin => penaltyItem.toLowerCase().includes(sin.toLowerCase()))) {
+                 penaltyUPP *= DEADLY_SIN_MULTIPLIER;
+                 isDeadlySin = true;
+                 updateStatus(getMessage('penalty_sin', DEADLY_SIN_MULTIPLIER).replace(/\*\*/g, ''), 'error'); 
+             }
+             
+             const finalPenalty = -Math.round(penaltyUPP);
+
+             const statusMessage = getMessage('penalty_log', penaltyItem, finalPenalty);
+             updateStatus(statusMessage.replace(/\*\*/g, ''), 'error'); 
+             
+             processTransaction(finalPenalty, false, penaltyItem, isDeadlySin);
+
+             // Clear inputs after successful penalty log
+             penaltyItemInput.value = '';
+             maxTimeInput.value = '';
+             actualTimeInput.value = '';
+        };
+
+        // --- REFLECTION MODAL LOGIC ---
+        
+        const showReflectionBlockade = () => {
+             const reflectionForm = document.getElementById('reflection-form');
+             const modal = document.getElementById('confetti-modal');
+             const appContainer = document.getElementById('app-container');
+             const tasksNeeded = progress.reflectionsNeeded;
+             
+             if (tasksNeeded > 0) {
+                 const reflectionsNeededDisplay = document.getElementById('reflection-tasks-needed');
+                 const modalTitle = document.getElementById('confetti-title');
+                 const modalMessage = document.getElementById('confetti-message');
+                 const dismissBtn = document.getElementById('modal-dismiss-btn');
+                 
+                 reflectionForm.classList.remove('hidden');
+                 dismissBtn.classList.add('hidden');
+                 
+                 modalTitle.innerHTML = getMessage('blockade_title');
+                 modalMessage.innerHTML = `<p class="text-lg font-bold text-gray-700">${getMessage('blockade_prompt', tasksNeeded)}</p>`;
+                 reflectionsNeededDisplay.textContent = tasksNeeded;
+                 
+                 renderReflectionQuestions();
+                 
+                 modal.style.display = 'flex';
+                 appContainer.classList.add('disabled-overlay');
+                 
+                 document.getElementById('log-session-form').classList.add('opacity-50', 'pointer-events-none');
+                 document.getElementById('penalty-form').classList.add('opacity-50', 'pointer-events-none');
+             } else {
+                 dismissConfettiModal();
+             }
+        };
+
+        const renderReflectionQuestions = () => {
+             const container = document.getElementById('reflection-step-container');
+             const step = progress.currentReflectionStep;
+             const tasksCompleted = getRequiredReflectionTasks() - progress.reflectionsNeeded;
+             
+             let prompt = '';
+             let extraContent = '';
+             let stepProgress = '';
+
+             // Determine the prompt based on the current step
+             if (step === 1) {
+                 prompt = getMessage('reflection_prompt_1');
+                 extraContent = `
+                     <p class="text-xs text-gray-500 mt-2">Required: Written Answer + Select the most fitting emotion/need:</p>
+                     <div id="reflection-mcq" class="grid grid-cols-2 gap-2 mt-2">
+                         <div data-value="Boredom" class="reflection-mcq-option p-2 rounded-md text-sm text-center">🥱 Boredom</div>
+                         <div data-value="Stress" class="reflection-mcq-option p-2 rounded-md text-sm text-center">🤯 Stress/Anxiety</div>
+                         <div data-value="Avoidance" class="reflection-mcq-option p-2 rounded-md text-sm text-center">🚫 Task Avoidance</div>
+                         <div data-value="Habit" class="reflection-mcq-option p-2 rounded-md text-sm text-center">🔁 Default Habit</div>
+                     </div>
+                 `;
+                 stepProgress = `Task ${tasksCompleted + 1} of ${getRequiredReflectionTasks()} | Step 1 of ${REFLECTION_STEPS_PER_TASK}`;
+             } else if (step === 2) {
+                 prompt = getMessage('reflection_prompt_2');
+                 extraContent = `
+                     <div class="bg-red-200 text-red-800 p-3 rounded-md mt-3 border border-red-400">
+                         <p class="font-bold">SYSTEM MESSAGE:</p>
+                         <p class="text-sm">${getMessage('reflection_guilt_trip')}</p>
+                     </div>
+                 `;
+                 stepProgress = `Task ${tasksCompleted + 1} of ${getRequiredReflectionTasks()} | Step 2 of ${REFLECTION_STEPS_PER_TASK}`;
+             } else if (step === 3) {
+                 prompt = getMessage('reflection_prompt_3');
+                 stepProgress = `Task ${tasksCompleted + 1} of ${getRequiredReflectionTasks()} | Step 3 of ${REFLECTION_STEPS_PER_TASK}`;
+             }
+
+             container.innerHTML = `
+                 <div>
+                     <label class="block text-sm font-semibold text-red-700 mb-1">${prompt}</label>
+                     <textarea id="reflection-answer" class="w-full p-2 border border-red-300 rounded-md bg-white text-gray-900 focus:ring-red-500 focus:border-red-500" rows="3" required></textarea>
+                     <p class="text-xs text-gray-500 mt-1">Minimum ${MIN_REFLECTION_ANSWER_LENGTH} characters required.</p>
+                 </div>
+                 ${extraContent}
+             `;
+             document.getElementById('reflection-progress').textContent = stepProgress;
+             
+             // Add listeners for the MCQ if it exists
+             if (step === 1) {
+                 document.querySelectorAll('.reflection-mcq-option').forEach(option => {
+                     option.addEventListener('click', (e) => {
+                         document.querySelectorAll('.reflection-mcq-option').forEach(o => o.classList.remove('selected'));
+                         e.currentTarget.classList.add('selected');
+                         // Store selected MCQ value temporarily for submission
+                         document.getElementById('reflection-answer').dataset.mcq = e.currentTarget.getAttribute('data-value');
+                     });
+                 });
+             }
+        };
+
+        const handleReflectionSubmission = (event) => {
+             event.preventDefault();
+             
+             const answerTextarea = document.getElementById('reflection-answer');
+             const answer = answerTextarea.value.trim();
+             const step = progress.currentReflectionStep;
+             
+             if (answer.length < MIN_REFLECTION_ANSWER_LENGTH) { 
+                 updateStatus(`Reflection answer must be meaningful (at least ${MIN_REFLECTION_ANSWER_LENGTH} characters).`, 'error');
+                 return;
+             }
+             
+             if (step === 1) {
+                 // Check for MCQ selection in step 1
+                 if (!answerTextarea.dataset.mcq) {
+                     updateStatus("Please select one option in the MCQ for Step 1.", 'error');
+                     return;
+                 }
+             }
+
+             // If current step is 3, the reflection task is completed
+             if (step === REFLECTION_STEPS_PER_TASK) {
+                 if (progress.reflectionsNeeded > 0) {
+                     progress.reflectionsNeeded--;
+                     progress.currentReflectionStep = 1; // Reset to step 1 for the next task
+                     
+                     // Apply Reflection Skip if available and it's the first task
+                     if (progress.permanentSkills.reflectionSkip && getRequiredReflectionTasks() - progress.reflectionsNeeded === 1) {
+                          progress.reflectionsNeeded = Math.max(0, progress.reflectionsNeeded - 1);
+                          updateStatus("Reflection Skip Skill used! Skipping the next reflection task.", 'info');
+                     }
+
+                     if (progress.reflectionsNeeded === 0) {
+                         updateStatus("All reflection tasks complete! Recovery Mode off. You may resume logging.", 'success');
+                         dismissConfettiModal();
+                     } else {
+                         updateStatus(`Reflection Task Complete. ${progress.reflectionsNeeded} task(s) remaining. Starting next task...`, 'info');
+                     }
+                 }
+             } else {
+                 // Move to the next step within the current task
+                 progress.currentReflectionStep++;
+                 updateStatus(`Reflection Step ${step} Complete. Proceeding to Step ${progress.currentReflectionStep}.`, 'info');
+             }
+
+             saveProgress();
+             updateUI(progress);
+             
+             // Rerender the modal content for the next step or task
+             if (progress.reflectionsNeeded > 0) {
+                 showReflectionBlockade(); // Reruns the rendering for the next step/task
+             }
+        };
+        
+        // --- ADMIN MODAL LOGIC ---
+        let adminCodeEntered = false;
+
+        const showAdminModal = () => {
+             if (!adminCodeEntered) {
+                 const code = prompt("Enter Admin Code:");
+                 if (code !== ADMIN_CODE) {
+                     updateStatus("Invalid Admin Code.", 'error');
+                     return;
+                 }
+                 adminCodeEntered = true;
+             }
+             
+             const modal = document.getElementById('admin-modal');
+             modal.style.display = 'flex';
+             
+             document.querySelectorAll('.admin-tone-card').forEach(c => {
+                 c.classList.remove('selected-positive', 'selected-neutral', 'selected-harsh');
+                 if (c.getAttribute('data-tone') === progress.trackerTone) {
+                     c.classList.add(`selected-${progress.trackerTone}`);
+                 }
+             });
+        };
+
+        const hideAdminModal = () => {
+            document.getElementById('admin-modal').style.display = 'none';
+        };
+
+        const handleAdminToneChange = (tone) => {
+             progress.trackerTone = tone;
+             saveProgress();
+             updateUI(progress);
+             updateStatus(`Tracker Tone set to **${tone.toUpperCase()}** by Admin.`, 'info');
+             document.querySelectorAll('.admin-tone-card').forEach(c => c.classList.remove('selected-positive', 'selected-neutral', 'selected-harsh'));
+             document.getElementById(`admin-tone-${tone}`).classList.add(`selected-${tone}`);
+        };
+
+        const handleAdminStatAdjust = (stat) => {
+             let input, value;
+             let adjustment = 0;
+             let statName = '';
+
+             if (stat === 'st') {
+                 input = document.getElementById('admin-input-st');
+                 statName = 'Star Tokens (ST)';
+                 value = parseFloat(input.value);
+                 if (!isNaN(value)) {
+                     progress.starTokens += value;
+                     adjustment = value;
+                 }
+                 input.value = '';
+             } else if (stat === 'gd') {
+                 input = document.getElementById('admin-input-gd');
+                 statName = 'Glimmering Dust (GD)';
+                 value = parseFloat(input.value);
+                 if (!isNaN(value)) {
+                     progress.glimmeringDust += value;
+                     adjustment = value;
+                 }
+                 input.value = '';
+             } else if (stat === 'upp') {
+                 input = document.getElementById('admin-input-upp');
+                 statName = 'Unified Progress Points (UPP)';
+                 value = parseFloat(input.value);
+                 if (!isNaN(value)) {
+                     progress.currentUPP += value;
+                     adjustment = value;
+                 }
+                 input.value = '';
+             }
+             
+             progress.starTokens = Math.max(0, progress.starTokens); 
+             progress.glimmeringDust = Math.max(0, progress.glimmeringDust);
+             
+             if (adjustment !== 0) {
+                 updateStatus(`Admin: ${statName} adjusted by ${adjustment}. New total: ${progress[stat === 'st' ? 'starTokens' : stat === 'gd' ? 'glimmeringDust' : 'currentUPP']}`, 'success');
+                 saveProgress();
+                 updateUI(progress);
+             } else {
+                 updateStatus(`Admin: Invalid value entered for ${statName}.`, 'error');
+             }
+        };
+
+        const handleClearAllProgress = () => {
+             if (confirm("ARE YOU SURE YOU WANT TO CLEAR ALL PROGRESS? This is irreversible.")) {
+                 localStorage.removeItem('studyTrackerProgress');
+                 window.location.reload(); 
+             }
+        };
+
+        // --- MODAL CONTROLS ---
+
+        const showConfettiModal = (title, message, isBlockade = false) => {
+             const modal = document.getElementById('confetti-modal');
+             const appContainer = document.getElementById('app-container');
+             const modalBox = document.getElementById('confetti-box');
+             const modalTitle = document.getElementById('confetti-title');
+             const modalMessage = document.getElementById('confetti-message');
+             const reflectionForm = document.getElementById('reflection-form');
+             const dismissBtn = document.getElementById('modal-dismiss-btn');
+             
+             reflectionForm.classList.add('hidden');
+             dismissBtn.classList.remove('hidden');
+             modalBox.classList.remove('confetti-box'); 
+             
+             modalTitle.innerHTML = title;
+             modalMessage.innerHTML = message;
+             
+             if (!isBlockade) {
+                 modalBox.classList.add('confetti-box');
+             }
+
+             modal.style.display = 'flex';
+             if (isBlockade) {
+                 appContainer.classList.add('disabled-overlay');
+                 showReflectionBlockade();
+             }
+        };
+
+        const dismissConfettiModal = () => {
+             const modal = document.getElementById('confetti-modal');
+             const appContainer = document.getElementById('app-container');
+             
+             modal.style.display = 'none';
+             appContainer.classList.remove('disabled-overlay');
+             
+             document.getElementById('log-session-form').classList.remove('opacity-50', 'pointer-events-none');
+             document.getElementById('penalty-form').classList.remove('opacity-50', 'pointer-events-none');
+        };
+
+        // --- UTILITY/SETUP FUNCTIONS (Updated form logic) ---
+        
+        const applyPermanentSkills = () => {
+            DEADLY_SIN_MULTIPLIER = 3.5; 
+            MAX_EFFICIENCY_MULTIPLIER = 3.0;
+            
+            if (progress.permanentSkills.sinShield) {
+                DEADLY_SIN_MULTIPLIER = 2.5;
+            }
+            if (progress.permanentSkills.efficiencyExpert) {
+                MAX_EFFICIENCY_MULTIPLIER = 3.5;
+            }
+        };
+
+        const loadProgress = () => {
+             updateStatus("Connecting...", 'info');
+
+             try {
+                 const storedData = localStorage.getItem('studyTrackerProgress');
+                 if (storedData) {
+                     const loadedData = JSON.parse(storedData);
+                     progress = { ...progress, ...loadedData, 
+                         permanentSkills: { ...progress.permanentSkills, ...loadedData.permanentSkills },
+                         consumables: { ...progress.consumables, ...loadedData.consumables },
+                         activeBuffs: { ...progress.activeBuffs, ...loadedData.activeBuffs },
+                     };
+                     // Ensure currentReflectionStep exists on load (for legacy data)
+                     if (typeof progress.currentReflectionStep === 'undefined') {
+                         progress.currentReflectionStep = 1; 
+                     }
+                     progress.levelTarget = getLevelTarget(progress.currentLevel);
+                     applyPermanentSkills();
+                     checkDailyGoalReset();
+                     startCrateCountdown(); 
+                     startBuffCountdown(); // Initialize buff timer check
+                 }
+             } catch (e) {
+                 console.warn("Local storage not available or failed to load. Resetting progress...");
+                 // If load fails, ensure clean start by explicitly resetting to default progress
+                 progress = {
+                    currentUPP: 0, currentLevel: 1, levelTarget: 1000, 
+                    starTokens: 2, // FIXED: Ensure it's 2 on failed load as well
+                    glimmeringDust: 0, transactionHistory: [], penaltyCount: 0, reflectionsNeeded: 0, 
+                    currentReflectionStep: 1, // Reset step
+                    deadlySins: [], 
+                    smallRewards: ['Enjoy a sweet treat 🍬', '15 minutes of guilt-free scrolling 📱'],
+                    bigRewards: ['Buy that book/game you wanted 📚', 'Order a favorite meal 🍕'],
+                    personalShopItems: [], trackerTitle: "Focus Tracker Pro", futureMessages: [], crateSlots: [], 
+                    dailyGoalProgress: 0, lastGoalReset: Date.now(),
+                    permanentSkills: { sinShield: false, efficiencyExpert: false, reflectionSkip: false, },
+                    consumables: { focusCatalyst: 0, uppVial: 0, crateFragments: 0, },
+                    activeBuffs: { focusCatalyst: { active: false, expires: 0, multiplier: 1.0 }, },
+                    sessionLogCount: 0, trackerTone: null, hasCompletedInitialForm: false, 
+                 };
+             }
+             
+             // --- Pop-up Flow Fix ---
+             if (!progress.trackerTone) {
+                 showToneSelector();
+             } else if (!progress.hasCompletedInitialForm) {
+                 showMandatoryFormModal();
+             } else {
+                 updateUI(progress);
+                 if (progress.reflectionsNeeded > 0) {
+                      showReflectionBlockade(); 
+                 } else {
+                      updateStatus("Ready to track.", 'info');
+                 }
+             }
+        };
+
+        const saveProgress = () => {
+             try {
+                 localStorage.setItem('studyTrackerProgress', JSON.stringify(progress));
+             } catch (e) {
+                 console.warn("Local storage save failed.");
+             }
+        };
+        
+        // Form & Tone Selector functions (UPDATED)
+        const openFormAndEnableContinue = () => { 
+            window.open(GOOGLE_FORM_URL, '_blank'); 
+            const continueBtn = document.getElementById('form-continue-btn');
+            continueBtn.disabled = false;
+            continueBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            // Hide the countdown/hint text now that the button is ready
+            document.getElementById('form-countdown-display').classList.add('hidden');
+        }
+
+        const showMandatoryFormModal = () => {
+             // Make sure tone selector is closed
+            document.getElementById('tone-selector-modal').style.display = 'none';
+            document.getElementById('mandatory-form-modal').style.display = 'flex';
+            const continueBtn = document.getElementById('form-continue-btn');
+            // Button starts disabled
+            continueBtn.disabled = true;
+            continueBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            document.getElementById('form-countdown-display').classList.remove('hidden');
+        };
+
+        const confirmInitialForm = () => { 
+             progress.hasCompletedInitialForm = true; 
+             saveProgress(); 
+             dismissConfettiModal(); 
+             document.getElementById('mandatory-form-modal').style.display = 'none';
+             updateUI(progress); 
+             updateStatus("Tracking Initialized! Welcome to the Focus Tracker.", 'success'); 
+        };
+
+        const setTrackerTone = (tone) => { 
+             progress.trackerTone = tone; 
+             saveProgress(); 
+             hideToneSelector(); 
+             showMandatoryFormModal(); // Proceed to the mandatory form step
+        };
+        const showToneSelector = () => { document.getElementById('tone-selector-modal').style.display = 'flex'; };
+        const hideToneSelector = () => { document.getElementById('tone-selector-modal').style.display = 'none'; };
+        const checkDailyGoalReset = () => { /* ... */ };
+        
+        const updateStatus = (message, type) => { 
+            const statusDiv = document.getElementById('status-message');
+            if (statusDiv) {
+                 statusDiv.innerHTML = message;
+                 statusDiv.className = `p-3 rounded-xl text-center font-semibold mt-4`; 
+                 if (type === 'success') statusDiv.classList.add('bg-green-700', 'text-white');
+                 else if (type === 'error') statusDiv.classList.add('bg-red-700', 'text-white');
+                 else if (type === 'info') statusDiv.classList.add('bg-blue-700', 'text-white');
+                 else statusDiv.classList.add('bg-gray-700', 'text-white');
+            }
+        };
+        
+        const updateUI = (currentProgress, fullRender = true) => {
+            // Update Stats
+            document.getElementById('current-level').textContent = currentProgress.currentLevel;
+            document.getElementById('star-tokens').textContent = currentProgress.starTokens;
+            document.getElementById('glimmering-dust').textContent = currentProgress.glimmeringDust;
+            
+            // Update Consumable Counts and Button State
+            document.getElementById('focus-catalyst-count').textContent = currentProgress.consumables.focusCatalyst;
+            document.getElementById('upp-vial-count').textContent = currentProgress.consumables.uppVial;
+            document.getElementById('crate-fragment-count').textContent = currentProgress.consumables.crateFragments;
+
+            const useCatalystBtn = document.getElementById('use-catalyst-btn');
+            const useVialBtn = document.getElementById('use-vial-btn');
+            const useFragmentBtn = document.getElementById('use-fragment-btn');
+
+            useCatalystBtn.disabled = currentProgress.consumables.focusCatalyst <= 0 || currentProgress.activeBuffs.focusCatalyst.active;
+            useVialBtn.disabled = currentProgress.consumables.uppVial <= 0;
+            // The fragment button enables when at least one fragment is available, and there's a locked crate
+            useFragmentBtn.disabled = currentProgress.consumables.crateFragments < 1 || progress.crateSlots.filter(c => c.unlockTime > Date.now()).length === 0;
+            
+            // Adjust styling based on disabled state for consumables
+            useCatalystBtn.classList.toggle('opacity-50', useCatalystBtn.disabled);
+            useVialBtn.classList.toggle('opacity-50', useVialBtn.disabled);
+            useFragmentBtn.classList.toggle('opacity-50', useFragmentBtn.disabled);
+
+
+            // Update Progress Bar
+            const progressFill = document.getElementById('progress-bar-fill');
+            const progressText = document.getElementById('progress-text');
+            const percentage = Math.max(0, Math.min(100, (currentProgress.currentUPP / currentProgress.levelTarget) * 100));
+            
+            if (progressFill) {
+                progressFill.style.width = `${percentage}%`;
+                progressFill.classList.toggle('negative', currentProgress.currentUPP < 0);
+            }
+            if (progressText) {
+                progressText.textContent = `${currentProgress.currentUPP} UPP / Target: ${currentProgress.levelTarget}`;
+            }
+
+            // Update Penalty/Multiplier Displays
+            document.getElementById('penalty-threshold-display').textContent = `${PENALTY_THRESHOLD} UPP`;
+            document.getElementById('reflections-required-display').textContent = currentProgress.reflectionsNeeded;
+            document.getElementById('sin-multiplier-display').textContent = `${DEADLY_SIN_MULTIPLIER}x`;
+            document.getElementById('eff-multiplier-display').textContent = `${MAX_EFFICIENCY_MULTIPLIER}x`;
+            
+            // Update Text Based on Tone
+            document.getElementById('log-title').innerHTML = getMessage('log_title');
+            document.getElementById('penalty-title').innerHTML = getMessage('penalty_title');
+            document.getElementById('shop-title').innerHTML = getMessage('shop_title');
+            document.getElementById('reward-setup-title').innerHTML = getMessage('reward_setup_title');
+            document.getElementById('log-subtitle').innerHTML = getMessage('log_subtitle');
+            document.getElementById('penalty-subtitle').innerHTML = getMessage('penalty_subtitle');
+            document.getElementById('sin-list-title').innerHTML = getMessage('sin_list_title');
+            document.getElementById('sin-penalty-display').textContent = DEADLY_SIN_MULTIPLIER;
+            
+            // GD Info Update
+            document.getElementById('gd-info-text').textContent = `Glimmering Dust (GD) is a rare resource found primarily in Gold and Zenith Crates.`;
+
+            // Handle Undo Button State
+            const undoBtn = document.getElementById('undo-log-btn');
+            const canUndo = progress.transactionHistory.some(t => t.type === 'log' && t.amount > 0);
+            if (undoBtn) {
+                 undoBtn.disabled = !canUndo;
+                 undoBtn.classList.toggle('opacity-50', !canUndo);
+                 undoBtn.classList.toggle('cursor-not-allowed', !canUndo);
+            }
+
+            // Re-render sub-components
+            if (fullRender) {
+                 renderPermanentSkills(); 
+                 renderUtilityItems(); 
+                 renderPersonalShopItems(); // This now targets the fixed HTML element
+                 renderDeadlySins();
+                 renderRewards('small');
+                 renderRewards('big');
+                 renderCrateSlots(); 
+                 
+                 const isBlocked = currentProgress.reflectionsNeeded > 0;
+                 document.getElementById('log-session-form').classList.toggle('opacity-50', isBlocked);
+                 document.getElementById('log-session-form').classList.toggle('pointer-events-none', isBlocked);
+                 document.getElementById('penalty-form').classList.toggle('opacity-50', isBlocked);
+                 document.getElementById('penalty-form').classList.toggle('pointer-events-none', isBlocked);
+            }
+        };
+        
+        // --- DEADLY SINS & REWARDS LIST HANDLERS ---
+        
+        const renderDeadlySins = () => {
+             const list = document.getElementById('deadly-sins-list');
+             if (!list) return;
+             
+             list.innerHTML = progress.deadlySins.map((sin, index) => `
+                 <li class="flex justify-between items-center text-red-300 bg-gray-700 p-2 rounded-md">
+                     <span class="font-medium">${sin}</span>
+                     <button onclick="removeDeadlySin(${index})" class="text-red-400 hover:text-red-200 text-sm">❌</button>
+                 </li>
+             `).join('') || '<li class="text-gray-400 text-sm">No deadly sins defined.</li>';
+        };
+
+        const addDeadlySin = () => {
+             const input = document.getElementById('deadly-sin-input');
+             const sin = input.value.trim();
+             
+             if (sin && progress.deadlySins.length < 3) {
+                 progress.deadlySins.push(sin);
+                 input.value = '';
+                 saveProgress();
+                 renderDeadlySins();
+                 updateUI(progress, false);
+                 updateStatus(`Deadly Sin **"${sin}"** added. High-stakes penalty activated for this item.`, 'info');
+             } else if (progress.deadlySins.length >= 3) {
+                 updateStatus("Maximum of 3 Deadly Sins allowed.", 'error');
+             }
+        };
+
+        const removeDeadlySin = (index) => {
+             const sin = progress.deadlySins[index];
+             progress.deadlySins.splice(index, 1);
+             saveProgress();
+             renderDeadlySins();
+             updateUI(progress, false);
+             updateStatus(`Deadly Sin **"${sin}"** removed.`, 'info');
+        };
+
+        const renderRewards = (type) => {
+            const list = document.getElementById(`${type}-rewards-list`);
+            const rewards = type === 'small' ? progress.smallRewards : progress.bigRewards;
+            
+            list.innerHTML = rewards.map((reward, index) => `
+                 <li class="flex justify-between items-center text-gray-300 bg-gray-700 p-2 rounded-md">
+                     <span class="font-medium">${reward}</span>
+                     <button onclick="removeReward('${type}', ${index})" class="text-red-400 hover:text-red-200 text-sm">❌</button>
+                 </li>
+             `).join('');
+        };
+
+        const addReward = (type) => {
+             const input = document.getElementById(`${type}-reward-input`);
+             const reward = input.value.trim();
+             const rewards = type === 'small' ? progress.smallRewards : progress.bigRewards;
+             
+             if (reward) {
+                 rewards.push(reward);
+                 input.value = '';
+                 saveProgress();
+                 renderRewards(type);
+                 updateStatus(`Reward added to **${type}** list.`, 'info');
+             }
+        };
+
+        const removeReward = (type, index) => {
+             const rewards = type === 'small' ? progress.smallRewards : progress.bigRewards;
+             rewards.splice(index, 1);
+             saveProgress();
+             renderRewards(type);
+        };
+        
+        // --- MAIN APPLICATION STARTUP ---
+
+        window.onload = () => {
+            loadProgress();
+            
+            // Log/Penalty Handlers
+            const logSessionForm = document.getElementById('log-session-form');
+            if (logSessionForm) logSessionForm.addEventListener('submit', handleLogSession);
+            const penaltyForm = document.getElementById('penalty-form');
+            if (penaltyForm) penaltyForm.addEventListener('submit', handleLogPenalty); 
+            const undoLogBtn = document.getElementById('undo-log-btn');
+            if (undoLogBtn) undoLogBtn.addEventListener('click', () => processTransaction(0, true));
+            
+            // Consumable Handlers 
+            document.getElementById('use-catalyst-btn').addEventListener('click', () => useConsumable(CONSUMABLES.FOCUS_CATALYST.id));
+            document.getElementById('use-vial-btn').addEventListener('click', () => useConsumable(CONSUMABLES.UPP_VIAL.id));
+            document.getElementById('use-fragment-btn').addEventListener('click', () => useConsumable(CONSUMABLES.CRATE_FRAGMENT.id));
+
+            // Deadly Sins Handlers
+            document.getElementById('add-deadly-sin-btn').addEventListener('click', addDeadlySin);
+            
+            // Reward List Handlers
+            document.getElementById('add-small-reward-btn').addEventListener('click', () => addReward('small'));
+            document.getElementById('add-big-reward-btn').addEventListener('click', () => addReward('big'));
+            
+            // Reflection Handler
+            document.getElementById('reflection-form').addEventListener('submit', handleReflectionSubmission);
+
+            // Admin and Reset Handlers
+            const emergencyAdminBtn = document.getElementById('emergency-admin-btn');
+            if (emergencyAdminBtn) emergencyAdminBtn.addEventListener('click', showAdminModal);
+            
+            // --- FIX: Add listener for reset button ---
+            const resetProgressBtn = document.getElementById('reset-progress-btn');
+            if (resetProgressBtn) resetProgressBtn.addEventListener('click', handleClearAllProgress); 
+            
+            // Mandatory Form Handler (UPDATED)
+            const formContinueBtn = document.getElementById('form-continue-btn');
+            if (formContinueBtn) formContinueBtn.addEventListener('click', confirmInitialForm);
+            const formOpenBtn = document.getElementById('mandatory-form-open-btn');
+            if (formOpenBtn) formOpenBtn.addEventListener('click', openFormAndEnableContinue);
+            const sendFeedbackBtn = document.getElementById('send-feedback-btn');
+            if (sendFeedbackBtn) sendFeedbackBtn.addEventListener('click', () => window.open(GOOGLE_FORM_URL, '_blank'));
+
+
+            // Tone Selector Handlers
+            document.querySelectorAll('#tone-selector-modal .tone-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    const tone = this.getAttribute('data-tone');
+                    document.querySelectorAll('#tone-selector-modal .tone-card').forEach(c => c.className = 'tone-card p-4 rounded-xl shadow-lg bg-gray-700 text-center');
+                    this.classList.add(`selected-${tone}`);
+                    document.getElementById('confirm-tone-btn').disabled = false;
+                    document.getElementById('confirm-tone-btn').onclick = () => setTrackerTone(tone);
+                    document.getElementById('confirm-tone-btn').classList.remove('opacity-50', 'cursor-not-allowed');
+                });
+            });
+
+            // Admin Tone Selector Handlers
+            document.querySelectorAll('.admin-tone-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    const tone = this.getAttribute('data-tone');
+                    handleAdminToneChange(tone);
+                });
+            });
+            
+            // --- FIX: Admin Stat Adjustment Handlers ---
+            document.getElementById('admin-adjust-st').addEventListener('click', () => handleAdminStatAdjust('st'));
+            document.getElementById('admin-adjust-gd').addEventListener('click', () => handleAdminStatAdjust('gd'));
+            document.getElementById('admin-adjust-upp').addEventListener('click', () => handleAdminStatAdjust('upp'));
+            
+            // Dismiss button in reward modal
+            document.getElementById('modal-dismiss-btn').addEventListener('click', dismissConfettiModal);
+            
+            // Initial render
+            // Note: updateUI is called inside loadProgress after determining the correct starting state
+        };
+
+    </script>
+</head>
+<body>
+    
+    <div id="app-container" class="app-container w-full max-w-lg rounded-3xl shadow-2xl p-6 md:p-8 space-y-4">
+        
+        <div id="status-message" class="p-3 rounded-xl text-center font-semibold mt-4">
+            Connecting...
+        </div>
+
+        <div class="text-center pb-3 border-b border-gray-700">
+            <h1 id="main-tracker-title" class="text-3xl font-extrabold text-blue-400">Focus Tracker Pro</h1>
+            <p class="text-sm text-gray-400 mt-1">Dynamic Leveling System</p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 items-center">
+            <div class="bg-gray-700 p-3 rounded-xl text-center shadow-lg">
+                <p class="text-xs font-semibold text-blue-300 uppercase">Level</p>
+                <p id="current-level" class="text-3xl font-extrabold text-blue-400">1</p>
+            </div>
+            <div class="bg-gray-700 p-3 rounded-xl text-center shadow-lg">
+                <p class="text-xs font-semibold text-yellow-300 uppercase">Star Tokens (ST)</p>
+                <p id="star-tokens" class="text-3xl font-extrabold text-yellow-400">2</p>
+            </div>
+             <div class="bg-gray-700 p-3 rounded-xl text-center shadow-lg">
+                <p class="text-xs font-semibold text-pink-300 uppercase">Glimmering Dust (GD)</p>
+                <p id="glimmering-dust" class="text-3xl font-extrabold text-pink-400">0</p>
+            </div>
+        </div>
+        
+        <div id="progress-bar-container" class="space-y-2 pt-2">
+             <div class="flex justify-between items-end"><p class="text-lg font-bold text-gray-300">Unified Progress Points (UPP)</p><p id="progress-text" class="text-sm font-medium text-gray-400">0 UPP / Target: 1000</p></div>
+             <div class="h-6 bg-gray-700 rounded-full shadow-inner overflow-hidden"><div id="progress-bar-fill" class="progress-fill" style="width: 0%;"></div></div>
+             <p class="text-xs text-center text-red-400 font-semibold mt-1">Threshold: <span id="penalty-threshold-display">-1000 UPP</span> | Reflections: <span id="reflections-required-display">0</span></p>
+             <p class="text-xs text-center text-red-400 font-semibold mt-1">Sin Multiplier: <span id="sin-multiplier-display">3.5x</span> | Max Efficiency: <span id="eff-multiplier-display">3.0x</span></p>
+        </div>
+        
+        <div class="section-separator"></div>
+
+        <h2 class="text-xl font-bold text-gray-300 border-b border-gray-700 pb-2">Active Buffs & Consumables</h2>
+        <div class="bg-gray-800 p-4 rounded-xl shadow-inner border border-gray-700 space-y-3">
+             <p id="buff-status" class="text-center text-sm font-semibold text-green-400">No Active Buffs</p>
+             <div class="grid grid-cols-3 gap-3 text-center">
+                 <div><p class="text-gray-400 text-sm">🧪 Catalyst (<span id="focus-catalyst-count">0</span>)</p><button id="use-catalyst-btn" class="w-full mt-1 py-1 bg-green-600 text-white font-semibold text-xs rounded-lg transition" disabled>Use Buff</button></div>
+                 <div><p class="text-gray-400 text-sm">💉 Vial (<span id="upp-vial-count">0</span>)</p><button id="use-vial-btn" class="w-full mt-1 py-1 bg-purple-600 text-white font-semibold text-xs rounded-lg transition" disabled>Use +250 UPP</button></div>
+                 <div><p class="text-gray-400 text-sm">🗝️ Fragments (<span id="crate-fragment-count">0</span>)</p><button id="use-fragment-btn" class="w-full mt-1 py-1 bg-indigo-600 text-white font-semibold text-xs rounded-lg transition" disabled>Use Fragments</button></div>
+             </div>
+        </div>
+
+        <h2 class="text-xl font-bold text-gray-300 border-b border-gray-700 pb-2 pt-4">Daily Focus & Reward Crates</h2>
+        <div id="daily-zenith-crate">
+            <p id="gd-info-text" class="text-center text-gray-400 text-sm">Glimmering Dust (GD) is a rare resource found primarily in Gold and Zenith Crates.</p>
+        </div>
+        <div id="crate-slots-container" class="grid grid-cols-4 gap-2">
+            </div>
+        
+        <div class="section-separator"></div>
+        
+        <h2 id="log-title" class="text-xl font-bold text-gray-300 border-b border-gray-700 pb-2">Log Focused Session (UPP Gain)</h2>
+
+        <form id="log-session-form" class="bg-gray-800 p-4 rounded-xl shadow-inner border border-blue-700 space-y-3 transition duration-500">
+             <h3 id="log-subtitle" class="font-semibold text-blue-400 mb-2">📝 Log Time, Units, and Efficiency</h3>
+             <div><label for="log-type" class="text-sm font-medium text-gray-400">What did you achieve?</label>
+                 <select name="log-type" id="log-type" class="w-full p-2 border border-gray-600 rounded-md bg-gray-700 text-white focus:ring-blue-400 focus:border-blue-400">
+                     <option value="task">Micro-Task(s) Completed</option><option value="words">Words Written/Read</option>
+                 </select>
+             </div>
+             <input type="number" name="units-input" id="units-input" placeholder="Units Completed (e.g., 2 tasks, 500 words)" class="w-full p-2 border border-gray-600 rounded-md bg-gray-700 text-white focus:ring-blue-400 focus:border-blue-400" required>
+             <div class="grid grid-cols-2 gap-3">
+                 <input type="number" name="expected-time" id="expected-time" placeholder="Expected Time (min)" class="w-full p-2 border border-gray-600 rounded-md bg-gray-700 text-white focus:ring-blue-400 focus:border-blue-400" required>
+                 <input type="number" name="actual-time" id="actual-time" placeholder="Actual Time Spent (min)" class="w-full p-2 border border-gray-600 rounded-md bg-gray-700 text-white focus:ring-blue-400 focus:border-blue-400" required>
+             </div>
+             <button type="submit" class="w-full py-3 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-lg transition duration-200 shadow-lg shadow-blue-500/50">
+                 Calculate & Log UPP
+             </button>
+         </form>
+
+        <h2 id="penalty-title" class="text-xl font-bold text-gray-300 border-b border-gray-700 pb-2 pt-4">Hardcore Penalties (UPP Loss)</h2>
+        
+         <form id="penalty-form" class="bg-gray-800 p-4 rounded-xl shadow-inner border border-red-700 space-y-3 transition duration-500">
+             <h3 id="penalty-subtitle" class="font-semibold text-red-400 mb-2">🚨 Not-To-Do List Failure (Guilt Log)</h3>
+             <input type="text" name="penalty-item" id="penalty-item" placeholder="Not-To-Do Item (e.g., Scrolling Instagram)" class="w-full p-2 border border-gray-600 rounded-md bg-gray-700 text-white focus:ring-red-400 focus:border-red-400" required>
+             <div class="grid grid-cols-2 gap-3">
+                 <input type="number" name="penalty-max-time" id="penalty-max-time" placeholder="Max Allowed Time (min)" class="w-full p-2 border border-gray-600 rounded-md bg-gray-700 text-white focus:ring-red-400 focus:border-red-400" required>
+                 <input type="number" name="penalty-actual-time" id="penalty-actual-time" placeholder="Actual Time Wasted (min)" class="w-full p-2 border border-gray-600 rounded-md bg-gray-700 text-white focus:ring-red-400 focus:border-red-400" required>
+             </div>
+             <button type="submit" class="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition duration-200 shadow-lg shadow-red-500/50">
+                 Log Failure & Apply Penalty
+             </button>
+             <p class="text-xs text-center text-gray-400">Logs matching a Deadly Sin incur a <strong class="text-red-400"><span id="sin-penalty-display">3.5x</span></strong> penalty. </p>
+         </form>
+
+        <h3 id="sin-list-title" class="text-lg font-bold text-gray-300 border-b border-gray-700 pb-2 pt-4">High-Stakes Deadly Sins (Max 3)</h3>
+        <div class="bg-gray-800 p-4 rounded-xl border border-red-700 space-y-3">
+             <ul id="deadly-sins-list" class="space-y-1"></ul>
+             <div class="flex space-x-2">
+                 <input type="text" id="deadly-sin-input" placeholder="Define a Deadly Sin (e.g., Gaming)" class="flex-1 p-2 border border-gray-600 rounded-md bg-gray-700 text-white">
+                 <button id="add-deadly-sin-btn" class="py-2 px-4 sin-btn text-white font-semibold rounded-lg text-sm transition shadow-md">Add Sin</button>
+             </div>
+         </div>
+        
+        <div class="section-separator"></div>
+
+        <h2 id="shop-title" class="text-xl font-bold text-gray-300 border-b border-gray-700 pb-2">🛒 Star Token Shop (ST & GD)</h2>
+        <div class="bg-gray-800 p-4 rounded-xl shadow-inner border border-blue-700 space-y-4">
+             <h3 class="font-bold text-indigo-400 mb-2">⭐ Permanent Skills (Buy with ST & GD)</h3>
+             <div id="shop-permanent-skills" class="grid grid-cols-1 gap-3">
+                 </div>
+             <hr class="border-gray-700">
+             <h3 class="font-bold text-blue-400 mb-2">Utility & Crates</h3>
+             <div id="shop-utility-items" class="grid grid-cols-2 gap-3">
+                 </div>
+             <hr class="border-gray-700">
+             <h3 class="font-bold text-green-400 mb-2">Personal Rewards</h3>
+             <div id="shop-personal-items"> 
+                 </div>
+         </div>
+        
+        <div class="section-separator"></div>
+
+        <h2 id="reward-setup-title" class="text-xl font-bold text-gray-300 border-b border-gray-700 pb-2">Personalized Rewards Setup</h2>
+        
+        <div class="bg-gray-800 p-4 rounded-xl shadow-inner border border-blue-800 space-y-3">
+             <h3 class="font-semibold text-blue-400 mb-2">🌟 Small Rewards (Mid-Level Progress)</h3>
+             <ul id="small-rewards-list" class="space-y-1"></ul>
+             <div class="flex space-x-2">
+                 <input type="text" id="small-reward-input" placeholder="e.g., 15 min break, Sweet Treat" class="flex-1 p-2 border border-gray-600 rounded-md bg-gray-700 text-white">
+                 <button id="add-small-reward-btn" class="py-2 px-4 reward-btn-blue text-white font-semibold rounded-lg text-sm transition shadow-md">Add</button>
+             </div>
+         </div>
+         <div class="bg-gray-800 p-4 rounded-xl shadow-inner border border-pink-800 space-y-3">
+             <h3 class="font-semibold text-pink-400 mb-2">🏆 Big Rewards (Level Completion)</h3>
+             <ul id="big-rewards-list" class="space-y-1"></ul>
+             <div class="flex space-x-2">
+                 <input type="text" id="big-reward-input" placeholder="e.g., Buy that book, Order a favorite meal" class="flex-1 p-2 border border-gray-600 rounded-md bg-gray-700 text-white">
+                 <button id="add-big-reward-btn" class="py-2 px-4 reward-btn-pink text-white font-semibold rounded-lg text-sm transition shadow-md">Add</button>
+             </div>
+         </div>
+
+        <div class="section-separator"></div>
+
+        <h2 class="text-xl font-bold text-gray-300 border-b border-gray-700 pb-2">Data Management</h2>
+        
+        <div class="space-y-3">
+             <button id="undo-log-btn" disabled class="w-full py-3 bg-red-600 text-white font-bold rounded-lg transition duration-200 shadow-lg shadow-red-500/50 opacity-50 cursor-not-allowed">
+                 ↩️ Undo Last Logged Session (UPP Gain only)
+             </button>
+             <button id="send-feedback-btn" class="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-lg transition duration-200 shadow-lg">
+                 🔗 Send Feedback / Report Issue
+             </button>
+             <div class="space-y-3 pt-4">
+                 <div class="grid grid-cols-2 gap-3">
+                     <button id="emergency-admin-btn" class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg transition duration-200">
+                         🔑 Emergency Settings (Admin)
+                     </button>
+                     <button id="reset-progress-btn" class="w-full py-2 bg-red-700 hover:bg-red-800 text-white font-semibold text-sm rounded-lg transition duration-200">
+                         ⚠️ Clear ALL Progress
+                     </button>
+                 </div>
+             </div>
+         </div>
+    </div>
+    
+    <div id="confetti-modal" style="display: none;" class="blockade-modal fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div id="confetti-box" class="bg-gray-100 p-6 rounded-2xl shadow-2xl text-center space-y-4 max-w-sm">
+            <h2 id="confetti-title" class="text-3xl font-extrabold text-blue-700">MODAL TITLE</h2>
+            <div id="confetti-message" class="text-gray-700">Modal Message.</div>
+            
+            <form id="reflection-form" class="hidden bg-red-100 p-4 rounded-lg space-y-3 border-2 border-red-400 shadow-inner text-left">
+                 <div class="text-center">
+                    <p class="text-red-700 font-semibold text-lg mb-2">Penalty: Complete <span id="reflection-tasks-needed" class="text-2xl font-extrabold">0</span> Reflection Tasks</p>
+                    <p id="reflection-progress" class="text-sm text-red-500 font-medium"></p>
+                 </div>
+                 <div id="reflection-step-container" class="space-y-3"></div>
+                 <button type="submit" id="reflection-submit-btn" class="mt-2 w-full py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition shadow-lg shadow-red-500/50">Submit Reflection Task</button>
+            </form>
+            <button id="modal-dismiss-btn" onclick="dismissConfettiModal()" class="py-2 px-6 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition shadow-lg">
+                Continue
+            </button>
+        </div>
+    </div>
+    
+    <div id="tone-selector-modal" style="display: none;" class="blockade-modal fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center">
+        <div class="bg-gray-800 p-6 rounded-2xl shadow-2xl text-center space-y-6 max-w-lg mx-4">
+            <h2 class="text-3xl font-extrabold text-blue-400">👋 Choose Your Focus Tone</h2>
+            <p class="text-gray-300">Select the messaging style that best motivates you. You can change this later in Admin Settings.</p>
+            
+            <div class="grid grid-cols-3 gap-4">
+                
+                <div data-tone="positive" class="tone-card p-4 rounded-xl shadow-lg bg-gray-700 text-center">
+                    <p class="text-4xl">✨</p>
+                    <h3 class="font-bold text-green-300 mt-2">Positive Reinforcement</h3>
+                    <p class="text-xs text-gray-400">Focuses on learning, self-compassion, and celebrating effort.</p>
+                </div>
+                
+                <div data-tone="neutral" class="tone-card p-4 rounded-xl shadow-lg bg-gray-700 text-center">
+                    <p class="text-4xl">⚖️</p>
+                    <h3 class="font-bold text-slate-300 mt-2">Neutral / Objective</h3>
+                    <p class="text-xs text-gray-400">Focuses purely on data, metrics, and logical consequences. No emotional language.</p>
+                </div>
+                
+                <div data-tone="harsh" data-tone="harsh" class="tone-card p-4 rounded-xl shadow-lg bg-gray-700 text-center">
+                    <p class="text-4xl">🔥</p>
+                    <h3 class="font-bold text-red-400 mt-2">Harsh / Guilt-Tripping <span class="text-yellow-300">(Recommended)</span></h3>
+                    <p class="text-xs text-gray-400">Uses severe language, emphasizes consequence, and frames failure as necessary correction.</p>
+                </div>
+            </div>
+            
+            <button id="confirm-tone-btn" disabled class="w-full py-3 bg-blue-600 text-white font-bold rounded-lg transition duration-300 opacity-50 cursor-not-allowed">
+                Confirm Selection and Continue
+            </button>
+        </div>
+    </div>
+    
+    <div id="mandatory-form-modal" style="display: none;" class="blockade-modal fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center">
+        <div class="bg-gray-800 p-8 rounded-2xl shadow-2xl text-center space-y-6 max-w-lg mx-4 border-4 border-yellow-500 animate-pop-in">
+            <h2 class="text-3xl font-extrabold text-yellow-400">⚠️ Mandatory Initialization Step</h2>
+            
+            <p class="text-lg text-gray-300 font-semibold">To access the tracker, you must submit the quick 2-question form.</p>
+            
+            <div class="p-4 bg-gray-700 rounded-xl space-y-3">
+                 <p class="text-sm text-red-400 font-bold">This form is anonymous and enables the app. Please click 'Submit' after answering.</p>
+                 
+                 <button id="mandatory-form-open-btn" class="inline-block w-full py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg transition duration-200 shadow-lg shadow-green-500/50">
+                     CLICK HERE TO OPEN & SUBMIT FORM
+                 </button>
+                 
+                 <p id="form-countdown-display" class="text-xs text-gray-400">The form will open in a new tab/window. Once clicked, the button below is enabled.</p>
+             </div>
+             
+             <button id="form-continue-btn" disabled class="w-full py-3 bg-blue-600 text-white font-bold rounded-lg transition duration-300 opacity-50 cursor-not-allowed">
+                 Continue to Tracker
+             </button>
+        </div>
+    </div>
+    
+    <div id="admin-modal" style="display: none;" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center">
+        <div class="bg-gray-900 p-8 rounded-2xl shadow-2xl text-center space-y-6 max-w-lg mx-4 border-4 border-red-500">
+            <h2 class="text-3xl font-extrabold text-red-400">ADMIN OVERRIDE PANEL 🔑</h2>
+            <p class="text-sm text-gray-400">Use with caution. Changes made here bypass normal game logic.</p>
+            
+            <div class="space-y-3 pt-2 p-4 rounded-lg border border-gray-700">
+                 <h3 class="font-bold text-xl text-blue-400">Change Tracker Tone</h3>
+                 <div class="grid grid-cols-3 gap-3">
+                     <div id="admin-tone-positive" data-tone="positive" class="admin-tone-card tone-card p-3 rounded-xl shadow-lg bg-gray-700 text-center">
+                         <p class="text-3xl">✨</p><p class="text-xs text-green-300">Positive</p>
+                     </div>
+                     <div id="admin-tone-neutral" data-tone="neutral" class="admin-tone-card tone-card p-3 rounded-xl shadow-lg bg-gray-700 text-center">
+                         <p class="text-3xl">⚖️</p><p class="text-xs text-slate-300">Neutral</p>
+                     </div>
+                     <div id="admin-tone-harsh" data-tone="harsh" class="admin-tone-card tone-card p-3 rounded-xl shadow-lg bg-gray-700 text-center">
+                         <p class="text-3xl">🔥</p><p class="text-xs text-red-400">Harsh</p>
+                     </div>
+                 </div>
+             </div>
+            
+            <div class="space-y-3 pt-2 p-4 rounded-lg border border-gray-700">
+                <h3 class="font-bold text-xl text-red-400">Manual Stat Adjustment</h3>
+                <div class="admin-input-group">
+                    <input type="number" id="admin-input-st" placeholder="Amount (e.g., 5, -10)" class="p-2 border border-gray-600 rounded-md bg-gray-700 text-white">
+                    <button id="admin-adjust-st" class="py-2 px-4 bg-yellow-500 hover:bg-yellow-600 text-white font-semibold rounded-lg text-sm">Adjust ST</button>
+                </div>
+                 <div class="admin-input-group">
+                    <input type="number" id="admin-input-gd" placeholder="Amount (e.g., 5, -10)" class="p-2 border border-gray-600 rounded-md bg-gray-700 text-white">
+                    <button id="admin-adjust-gd" class="py-2 px-4 bg-pink-500 hover:bg-pink-600 text-white font-semibold rounded-lg text-sm">Adjust GD</button>
+                </div>
+                 <div class="admin-input-group">
+                    <input type="number" id="admin-input-upp" placeholder="Amount (e.g., 500, -200)" class="p-2 border border-gray-600 rounded-md bg-gray-700 text-white">
+                    <button id="admin-adjust-upp" class="py-2 px-4 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg text-sm">Adjust UPP</button>
+                </div>
+            </div>
+            
+            <button onclick="hideAdminModal()" class="py-2 px-6 bg-gray-600 hover:bg-gray-700 text-white font-bold rounded-lg transition shadow-lg">
+                Close Admin Panel
+            </button>
+        </div>
+    </div>
+</body>
+</html>
